@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Domhnall</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Press Start 2P', cursive;
+            overflow-x: hidden;
+        }
+        
+        .pixel-text {
+            font-family: 'Press Start 2P', cursive;
+            image-rendering: pixelated;
+        }
+        
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+        
+        .animate-twinkle {
+            animation: twinkle 3s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        img {
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+
+        .retro-button {
+            width: 100%;
+            color: white;
+            padding: 16px;
+            border-radius: 10px;
+            border: 4px solid;
+            font-weight: bold;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+            transition: all 0.1s;
+        }
+
+        .retro-button:hover {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.3);
+        }
+
+        .retro-button:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script>
+        // Simple vanilla JS implementation
+        let showIntro = true;
+        let currentScreen = 'home';
+        let bestScore = parseInt(localStorage.getItem('bestDomhnallScore') || '0');
+        let gameState = {
+            timeLeft: 60,
+            score: 0,
+            isPlaying: false,
+            artist: null,
+            guessedSongs: [],
+            currentGuess: ''
+        };
+        let domhnallMessage = '';
+        let questionInput = '';
+        let audioEnabled = false;
+        let audioContext = null;
+        let gameTimer = null;
+
+        const popStars = [
+            { id: 1, name: "Taylor Swift", songs: ["shake it off", "blank space", "love story", "anti-hero", "cruel summer", "you belong with me", "style", "wildest dreams"] },
+            { id: 2, name: "Ed Sheeran", songs: ["shape of you", "perfect", "thinking out loud", "photograph", "castle on the hill", "shivers", "bad habits"] },
+            { id: 3, name: "Ariana Grande", songs: ["thank u next", "7 rings", "problem", "break free", "god is a woman", "into you", "positions"] },
+            { id: 4, name: "The Weeknd", songs: ["blinding lights", "starboy", "cant feel my face", "the hills", "save your tears", "earned it"] },
+            { id: 5, name: "Billie Eilish", songs: ["bad guy", "happier than ever", "ocean eyes", "lovely", "everything i wanted", "when the partys over"] },
+            { id: 6, name: "Drake", songs: ["gods plan", "one dance", "hotline bling", "in my feelings", "nice for what", "started from the bottom"] },
+            { id: 7, name: "Adele", songs: ["hello", "someone like you", "rolling in the deep", "easy on me", "set fire to the rain", "skyfall"] },
+            { id: 8, name: "Bruno Mars", songs: ["uptown funk", "just the way you are", "grenade", "locked out of heaven", "thats what i like", "24k magic"] },
+            { id: 9, name: "Rihanna", songs: ["umbrella", "diamonds", "work", "we found love", "stay", "love on the brain", "dont stop the music"] },
+            { id: 10, name: "Justin Bieber", songs: ["sorry", "love yourself", "baby", "what do you mean", "peaches", "yummy", "ghost"] },
+            { id: 11, name: "Katy Perry", songs: ["roar", "firework", "dark horse", "teenage dream", "california gurls", "last friday night"] },
+            { id: 12, name: "Lady Gaga", songs: ["bad romance", "poker face", "shallow", "born this way", "just dance", "paparazzi"] },
+            { id: 13, name: "Post Malone", songs: ["circles", "sunflower", "rockstar", "congratulations", "better now", "psycho"] },
+            { id: 14, name: "Dua Lipa", songs: ["levitating", "dont start now", "new rules", "one kiss", "physical", "break my heart"] },
+            { id: 15, name: "Shawn Mendes", songs: ["stitches", "treat you better", "senorita", "theres nothing holding me back", "in my blood", "mercy"] },
+            { id: 16, name: "Doja Cat", songs: ["say so", "kiss me more", "woman", "need to know", "paint the town red", "streets"] },
+            { id: 17, name: "Harry Styles", songs: ["watermelon sugar", "as it was", "sign of the times", "adore you", "golden", "late night talking"] },
+            { id: 18, name: "Olivia Rodrigo", songs: ["drivers license", "good 4 u", "deja vu", "traitor", "vampire", "get him back"] },
+            { id: 19, name: "BTS", songs: ["dynamite", "butter", "permission to dance", "boy with luv", "life goes on", "spring day"] },
+            { id: 20, name: "Beyoncé", songs: ["crazy in love", "single ladies", "halo", "formation", "drunk in love", "irreplaceable"] },
+            { id: 21, name: "Maroon 5", songs: ["moves like jagger", "sugar", "payphone", "animals", "girls like you", "she will be loved"] },
+            { id: 22, name: "Sam Smith", songs: ["stay with me", "im not the only one", "too good at goodbyes", "unholy", "like i can"] },
+            { id: 23, name: "Miley Cyrus", songs: ["flowers", "wrecking ball", "party in the usa", "malibu", "midnight sky", "we cant stop"] },
+            { id: 24, name: "Charlie Puth", songs: ["see you again", "attention", "one call away", "we dont talk anymore", "how long"] },
+            { id: 25, name: "Selena Gomez", songs: ["lose you to love me", "good for you", "wolves", "come and get it", "hands to myself"] },
+            { id: 26, name: "Imagine Dragons", songs: ["radioactive", "believer", "thunder", "demons", "whatever it takes", "natural"] },
+            { id: 27, name: "OneRepublic", songs: ["counting stars", "apologize", "good life", "secrets", "love runs out"] },
+            { id: 28, name: "Coldplay", songs: ["yellow", "the scientist", "fix you", "viva la vida", "adventure of a lifetime", "paradise"] },
+            { id: 29, name: "Twenty One Pilots", songs: ["stressed out", "ride", "heathens", "car radio", "chlorine", "level of concern"] },
+            { id: 30, name: "Halsey", songs: ["without me", "closer", "bad at love", "eastside", "colors", "him and i"] },
+            { id: 31, name: "Camila Cabello", songs: ["havana", "senorita", "never be the same", "bam bam", "shameless"] },
+            { id: 32, name: "The Chainsmokers", songs: ["closer", "dont let me down", "something just like this", "paris", "roses"] },
+            { id: 33, name: "Lewis Capaldi", songs: ["someone you loved", "before you go", "bruises", "forever", "hold me while you wait"] },
+            { id: 34, name: "Lizzo", songs: ["truth hurts", "good as hell", "juice", "about damn time", "boys"] },
+            { id: 35, name: "Lil Nas X", songs: ["old town road", "montero", "industry baby", "thats what i want", "panini"] },
+            { id: 36, name: "Marshmello", songs: ["happier", "alone", "silence", "friends", "wolves"] },
+            { id: 37, name: "Khalid", songs: ["location", "young dumb and broke", "better", "lovely", "talk"] },
+            { id: 38, name: "SZA", songs: ["kill bill", "all the stars", "love galore", "the weekend", "good days"] },
+            { id: 39, name: "Travis Scott", songs: ["sicko mode", "goosebumps", "highest in the room", "antidote", "butterfly effect"] },
+            { id: 40, name: "Megan Thee Stallion", songs: ["savage", "hot girl summer", "wap", "body", "thot shit"] },
+            { id: 41, name: "Cardi B", songs: ["bodak yellow", "i like it", "wap", "up", "please me"] },
+            { id: 42, name: "Niall Horan", songs: ["slow hands", "this town", "nice to meet ya", "heaven", "on the loose"] },
+            { id: 43, name: "Zayn", songs: ["pillowtalk", "dusk till dawn", "i dont wanna live forever", "let me", "better"] },
+            { id: 44, name: "Sam Ryder", songs: ["space man", "tiny riot", "all the way over", "somebody", "set you free"] },
+            { id: 45, name: "Lorde", songs: ["royals", "green light", "team", "solar power", "liability"] },
+            { id: 46, name: "Sia", songs: ["chandelier", "cheap thrills", "elastic heart", "titanium", "unstoppable"] },
+            { id: 47, name: "P!nk", songs: ["just give me a reason", "what about us", "so what", "raise your glass", "try"] },
+            { id: 48, name: "John Legend", songs: ["all of me", "ordinary people", "love me now", "start", "glory"] },
+            { id: 49, name: "Ellie Goulding", songs: ["love me like you do", "burn", "lights", "on my mind", "close to me"] },
+            { id: 50, name: "Sabrina Carpenter", songs: ["espresso", "nonsense", "feather", "skin", "because i liked a boy"] }
+        ];
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            audioEnabled = true;
+            render();
+        }
+
+        function playButtonSound() {
+            if (!audioEnabled || !audioContext) return;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = 800;
+            oscillator.type = 'square';
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        function playSuccessSound() {
+            if (!audioEnabled || !audioContext) return;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.type = 'square';
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.1);
+            oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime + 0.2);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.3);
+        }
+
+        function getTodaysArtist() {
+            const today = new Date();
+            const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
+            const artistIndex = dayOfYear % 50;
+            return popStars[artistIndex];
+        }
+
+        function startGame() {
+            gameState.artist = getTodaysArtist();
+            gameState.timeLeft = 60;
+            gameState.score = 0;
+            gameState.guessedSongs = [];
+            gameState.currentGuess = '';
+            gameState.isPlaying = true;
+            currentScreen = 'game';
+            startTimer();
+            render();
+        }
+
+        function startTimer() {
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(() => {
+                if (gameState.timeLeft > 0) {
+                    gameState.timeLeft--;
+                    render();
+                } else {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            if (gameTimer) clearInterval(gameTimer);
+            gameState.isPlaying = false;
+            if (gameState.score > bestScore) {
+                bestScore = gameState.score;
+                localStorage.setItem('bestDomhnallScore', bestScore.toString());
+            }
+            render();
+        }
+
+        function handleGuess() {
+            if (!gameState.currentGuess.trim() || !gameState.isPlaying) return;
+            const normalized = gameState.currentGuess.toLowerCase().trim();
+            if (gameState.artist.songs.includes(normalized) && !gameState.guessedSongs.includes(normalized)) {
+                playSuccessSound();
+                gameState.guessedSongs.push(normalized);
+                gameState.score++;
+            }
+            gameState.currentGuess = '';
+            render();
+        }
+
+        function handleHug() {
+            domhnallMessage = Math.random() < 0.1 ? "Thanks very much that was lovely" : "You're grand actually";
+            currentScreen = 'hug';
+            render();
+        }
+
+        function handleAskQuestion() {
+            if (questionInput.trim()) {
+                domhnallMessage = "I don't know that actually.";
+                questionInput = '';
+                render();
+            }
+        }
+
+        function render() {
+            const root = document.getElementById('root');
+            
+            if (showIntro) {
+                root.innerHTML = `
+                    <div style="min-height: 100vh; background: black; display: flex; align-items: center; justify-content: center;">
+                        <div style="text-align: center;">
+                            <div style="font-size: 80px; margin-bottom: 20px; animation: bounce 1s infinite;">🎮</div>
+                            <div style="font-size: 32px; font-weight: bold; color: #4ade80; font-family: 'Press Start 2P', cursive;">
+                                DAILY DOMHNALL
+                            </div>
+                            <div style="font-size: 14px; color: #4ade80; margin-top: 20px; font-family: 'Press Start 2P', cursive;">Loading...</div>
+                        </div>
+                    </div>
+                `;
+                setTimeout(() => {
+                    showIntro = false;
+                    render();
+                }, 3000);
+                return;
+            }
+
+            let content = '';
+
+            if (currentScreen === 'home') {
+                content = `
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px;">
+                        <button class="retro-button" onclick="playButtonSound(); currentScreen='game'; render();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">
+                            🎮 Play the Daily Domhnall
+                        </button>
+                        <button class="retro-button" onclick="playButtonSound(); domhnallMessage='Ask me anything at all; trivia, arithmetic, even modern medicine!'; currentScreen='question'; render();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">
+                            ❓ Ask Domhnall a question
+                        </button>
+                        <button class="retro-button" onclick="playButtonSound(); handleHug();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">
+                            🤗 Give Domhnall a hug
+                        </button>
+                        
+                        <div style="margin-top: 40px; text-align: center; background: rgba(0,0,0,0.5); border: 4px solid #fbbf24; padding: 20px; border-radius: 10px; font-family: 'Press Start 2P', cursive;">
+                            <div style="color: #fbbf24; font-size: 18px; margin-bottom: 10px;">Best Domhnall</div>
+                            <div style="font-size: 60px; font-weight: bold; color: white;">${bestScore}</div>
+                        </div>
+                    </div>
+                `;
+            } else if (currentScreen === 'game' && !gameState.isPlaying && !gameState.artist) {
+                content = `
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 30px;">
+                        <div style="font-size: 24px; color: white; text-align: center; font-family: 'Press Start 2P', cursive; background: rgba(0,0,0,0.5); padding: 30px; border-radius: 10px; border: 4px solid #4ade80;">
+                            Ready to play today's Daily Domhnall?
+                        </div>
+                        <button class="retro-button" onclick="playButtonSound(); startGame();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">▶️ BEGIN</button>
+                        <button class="retro-button" onclick="playButtonSound(); currentScreen='home'; render();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">← Back</button>
+                    </div>
+                `;
+            } else if (currentScreen === 'game' && gameState.isPlaying && gameState.artist) {
+                content = `
+                    <div style="flex: 1; display: flex; flex-direction: column; gap: 20px;">
+                        <div style="background: rgba(0,0,0,0.5); border: 4px solid #ef4444; padding: 20px; border-radius: 10px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div style="color: white; font-family: 'Press Start 2P', cursive;">
+                                    <div style="font-size: 14px;">TIME</div>
+                                    <div style="font-size: 36px; font-weight: bold;">${gameState.timeLeft}s</div>
+                                </div>
+                                <div style="color: white; font-family: 'Press Start 2P', cursive; text-align: right;">
+                                    <div style="font-size: 14px;">SCORE</div>
+                                    <div style="font-size: 36px; font-weight: bold; color: #fbbf24;">${gameState.score}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="background: #9333ea; border: 4px solid white; padding: 20px; border-radius: 10px; text-align: center;">
+                            <div style="font-size: 12px; color: #e9d5ff; font-family: 'Press Start 2P', cursive; margin-bottom: 5px;">TODAY'S ARTIST</div>
+                            <div style="font-size: 24px; font-weight: bold; color: white; font-family: 'Press Start 2P', cursive;">${gameState.artist.name}</div>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 10px;">
+                            <input
+                                type="text"
+                                id="guessInput"
+                                value="${gameState.currentGuess}"
+                                oninput="gameState.currentGuess = this.value;"
+                                onkeypress="if(event.key==='Enter') handleGuess();"
+                                placeholder="Type a song title..."
+                                style="width: 100%; padding: 16px; font-size: 20px; border: 4px solid #3b82f6; border-radius: 10px; background: white; font-family: 'Press Start 2P', cursive;"
+                            />
+                            <button class="retro-button" onclick="playButtonSound(); handleGuess();" style="background: linear-gradient(to bottom, #22c55ecc, #22c55e); border-color: #22c55e80;">GUESS</button>
+                        </div>
+                        ${gameState.guessedSongs.length > 0 ? `
+                            <div style="background: rgba(0,0,0,0.5); border: 4px solid #4ade80; padding: 20px; border-radius: 10px; max-height: 200px; overflow-y: auto;">
+                                <div style="color: #4ade80; font-size: 12px; font-family: 'Press Start 2P', cursive; margin-bottom: 10px;">CORRECT GUESSES:</div>
+                                ${gameState.guessedSongs.map(song => `
+                                    <div style="color: white; font-family: 'Press Start 2P', cursive; font-size: 12px; margin-bottom: 5px;">✓ ${song}</div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            } else if (currentScreen === 'game' && !gameState.isPlaying && gameState.artist) {
+                content = `
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 30px;">
+                        <div style="font-size: 36px; color: #fbbf24; font-family: 'Press Start 2P', cursive;">GAME OVER!</div>
+                        <div style="background: rgba(0,0,0,0.5); border: 4px solid #fbbf24; padding: 30px; border-radius: 10px; text-align: center;">
+                            <div style="color: white; font-family: 'Press Start 2P', cursive; font-size: 18px; margin-bottom: 10px;">Final Score</div>
+                            <div style="font-size: 60px; font-weight: bold; color: #fbbf24; font-family: 'Press Start 2P', cursive;">${gameState.score}</div>
+                            ${gameState.score === bestScore && gameState.score > 0 ? `
+                                <div style="color: #4ade80; font-family: 'Press Start 2P', cursive; margin-top: 20px; font-size: 20px;">🎉 NEW BEST! 🎉</div>
+                            ` : ''}
+                        </div>
+                        <button class="retro-button" onclick="playButtonSound(); currentScreen='home'; gameState.artist=null; render();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">← Back to Home</button>
+                    </div>
+                `;
+            } else if (currentScreen === 'question') {
+                content = `
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; overflow-y: auto;">
+                        ${renderDomhnall(domhnallMessage)}
+                        <div style="display: flex; flex-direction: column; gap: 10px;">
+                            <input
+                                type="text"
+                                id="questionInputField"
+                                value="${questionInput}"
+                                oninput="questionInput = this.value;"
+                                onkeypress="if(event.key==='Enter') handleAskQuestion();"
+                                placeholder="Type your question..."
+                                style="width: 100%; padding: 16px; font-size: 20px; border: 4px solid #3b82f6; border-radius: 10px; font-family: 'Press Start 2P', cursive;"
+                            />
+                            <button class="retro-button" onclick="playButtonSound(); handleAskQuestion();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">Ask Domhnall</button>
+                        </div>
+                        ${domhnallMessage === "I don't know that actually." ? renderDomhnall(domhnallMessage) : ''}
+                        <button class="retro-button" onclick="playButtonSound(); currentScreen='home'; domhnallMessage=''; questionInput=''; render();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">← Back</button>
+                    </div>
+                `;
+            } else if (currentScreen === 'hug') {
+                content = `
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 30px;">
+                        ${renderDomhnall(domhnallMessage)}
+                        <button class="retro-button" onclick="playButtonSound(); currentScreen='home'; domhnallMessage=''; render();" style="background: linear-gradient(to bottom, #3b82f6cc, #3b82f6); border-color: #3b82f680;">← Back</button>
+                    </div>
+                `;
+            }
+
+            root.innerHTML = `
+                <div style="min-height: 100vh; position: relative; overflow: hidden;">
+                    <div style="position: absolute; inset: 0; background: linear-gradient(to bottom, #3b82f6, #6366f1, #22c55e); filter: brightness(0.8);"></div>
+                    
+                    <div style="position: absolute; inset: 0; overflow: hidden; pointer-events: none;">
+                        ${Array(30).fill(0).map(() => `
+                            <div class="animate-twinkle" style="position: absolute; background: white; border-radius: 50%; width: ${Math.random() * 3 + 1}px; height: ${Math.random() * 3 + 1}px; left: ${Math.random() * 100}%; top: ${Math.random() * 40}%;"></div>
+                        `).join('')}
+                    </div>
+
+                    ${!audioEnabled ? `
+                        <button onclick="initAudio();" style="position: absolute; top: 20px; right: 20px; z-index: 50; background: #facc15; color: black; padding: 10px 20px; border-radius: 8px; border: 2px solid black; font-size: 12px; cursor: pointer; font-family: 'Press Start 2P', cursive;">
+                            🔊 Enable Sound
+                        </button>
+                    ` : ''}
+
+                    <div style="position: relative; z-index: 10; max-width: 500px; margin: 0 auto; min-height: 100vh; padding: 20px; display: flex; flex-direction: column;">
+                        <div style="text-align: center; padding: 30px 0;">
+                            <h1 style="font-size: 36px; font-weight: bold; color: #fbbf24; text-shadow: 4px 4px 0px rgba(0,0,0,0.5); margin-bottom: 10px; font-family: 'Press Start 2P', cursive;">
+                                DAILY DOMHNALL
+                            </h1>
+                        </div>
+                        ${content}
+                    </div>
+                </div>
+            `;
+
+            // Focus input if it exists
+            setTimeout(() => {
+                const input = document.getElementById('guessInput') || document.getElementById('questionInputField');
+                if (input) input.focus();
+            }, 0);
+        }
+
+        function renderDomhnall(message) {
+            return `
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
+                    <div style="background: white; border: 4px solid black; padding: 16px; border-radius: 10px; max-width: 400px;">
+                        <div style="font-family: 'Press Start 2P', cursive; font-size: 14px; color: black; text-align: center;">${message}</div>
+                    </div>
+                    <div style="width: 192px; height: 192px; background: linear-gradient(to bottom, rgba(251, 146, 60, 0.9), rgba(249, 115, 22, 1)); border: 4px solid #6b7280; border-radius: 10px; position: relative; overflow: hidden;">
+                        <div style="position: absolute; top: 0; left: 0; right: 0; height: 48px; background: linear-gradient(to bottom, #78350f, #92400e);"></div>
+                        <div style="position: absolute; top: 48px; left: 32px; right: 32px; bottom: 64px; background: #fed7aa; border-radius: 50%;"></div>
+                        <div style="position: absolute; top: 80px; left: 48px; width: 48px; height: 48px; border: 4px solid black; border-radius: 50%; background: rgba(147, 197, 253, 0.3);"></div>
+                        <div style="position: absolute; top: 80px; right: 48px; width: 48px; height: 48px; border: 4px solid black; border-radius: 50%; background: rgba(147, 197, 253, 0.3);"></div>
+                        <div style="position: absolute; top: 96px; left: 96px; right: 96px; height: 4px; background: black;"></div>
+                        <div style="position: absolute; top: 96px; left: 64px; width: 16px; height: 16px; background: #2563eb; border-radius: 50%;"></div>
+                        <div style="position: absolute; top: 96px; right: 64px; width: 16px; height: 16px; background: #2563eb; border-radius: 50%;"></div>
+                        <div style="position: absolute; bottom: 64px; left: 48px; right: 48px; height: 64px; background: linear-gradient(to bottom, #92400e, #78350f); border-radius: 0 0 50% 50%;"></div>
+                        <div style="position: absolute; bottom: 80px; left: 64px; right: 64px; height: 16px; background: white; border-radius: 50%; border-bottom: 4px solid black;"></div>
+                        <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 64px; background: #115e59;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initial render
+        render();
+    </script>
+</body>
+</html>
